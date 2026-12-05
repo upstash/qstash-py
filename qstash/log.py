@@ -285,8 +285,6 @@ class LogApi:
             params=params,
         )
 
-        print(response)
-
         logs = parse_logs_response(response["events"])
 
         return ListLogsResponse(
