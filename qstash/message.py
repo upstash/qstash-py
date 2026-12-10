@@ -680,7 +680,7 @@ def prepare_batch_message_body(messages: List[BatchRequest]) -> str:
     batch_messages = []
 
     for msg in messages:
-        user_headers = msg.get("headers", {})
+        user_headers = dict(msg.get("headers") or {})
         destination = get_destination(
             url=msg.get("url"),
             url_group=msg.get("url_group"),
@@ -969,7 +969,7 @@ class MessageApi:
             - `{"header": True}` to redact all headers
             - `{"header": ["Authorization"]}` to redact specific headers
         """
-        headers = headers or {}
+        headers = dict(headers) if headers else {}
         destination = get_destination(
             url=url,
             url_group=url_group,
@@ -1221,7 +1221,7 @@ class MessageApi:
             - `{"header": True}` to redact all headers
             - `{"header": ["Authorization"]}` to redact specific headers
         """
-        headers = headers or {}
+        headers = dict(headers) if headers else {}
         destination = get_destination(
             url=url,
             url_group=url_group,
