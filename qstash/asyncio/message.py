@@ -127,7 +127,7 @@ class AsyncMessageApi:
             as well as the rate of requests with the same flow control key.
         :param label: Assign a label to the request to filter logs with it later.
         """
-        headers = headers or {}
+        headers = dict(headers) if headers else {}
         destination = get_destination(
             url=url,
             url_group=url_group,
@@ -371,7 +371,7 @@ class AsyncMessageApi:
             should be delivered with a shorter timeout.
         :param label: Assign a label to the request to filter logs with it later.
         """
-        headers = headers or {}
+        headers = dict(headers) if headers else {}
         destination = get_destination(
             url=url,
             url_group=url_group,
