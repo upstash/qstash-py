@@ -53,6 +53,27 @@ schedule_id = client.schedule.create(
 print(schedule_id)
 ```
 
+#### List logs grouped by message
+
+`client.log.list()` returns one entry per log event. `client.log.messages()` takes the same
+arguments and returns each message once, with its log entries under `logs`.
+
+```python
+from qstash import QStash
+from qstash.log import LogState
+
+client = QStash("<QSTASH_TOKEN>")
+
+res = client.log.messages(filter={"state": LogState.FAILED}, count=50)
+
+for message in res.messages:
+    print(message.message_id, message.state, message.url)
+    for entry in message.logs:
+        print(entry.time, entry.state, entry.response_status)
+
+# Pass res.cursor to the next call to get the next page; it is None on the last page.
+```
+
 #### [Receiving messages](https://upstash.com/docs/qstash/howto/receiving)
 
 ```python

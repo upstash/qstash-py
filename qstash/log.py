@@ -168,6 +168,135 @@ class ListLogsResponse:
     """List of logs."""
 
 
+@dataclasses.dataclass
+class MessageLogEntry:
+    time: int
+    """Unix time of the log entry, in milliseconds."""
+
+    state: LogState
+    """State of the message at this point in time."""
+
+    error: Optional[str]
+    """An explanation what went wrong."""
+
+    next_delivery_time: Optional[int]
+    """Next scheduled Unix time of the message, milliseconds."""
+
+    response_status: Optional[int]
+    """HTTP status code of the delivery attempt."""
+
+    response_headers: Optional[Dict[str, List[str]]]
+    """Response headers of the delivery attempt."""
+
+    response_body: Optional[str]
+    """Base64 encoded response body of the delivery attempt."""
+
+    duration: Optional[int]
+    """Duration of the delivery attempt, in milliseconds."""
+
+    caller_ip: Optional[str]
+    """
+    IP address of the caller that caused this entry, set only when it
+    differs from the caller IP of the message (e.g. who canceled it).
+    """
+
+
+@dataclasses.dataclass
+class MessageLog:
+    message_id: str
+    """Id of the message."""
+
+    state: LogState
+    """
+    Resolved state of the message: `DELIVERED` if any entry is delivered,
+    otherwise the latest final or most recent state.
+    """
+
+    url: str
+    """Destination url."""
+
+    dlq_id: Optional[str]
+    """Id of the message in the DLQ, if it is there."""
+
+    url_group: Optional[str]
+    """Name of the url group if this message was sent through a url group."""
+
+    endpoint: Optional[str]
+    """Name of the endpoint if this message was sent through a url group."""
+
+    queue: Optional[str]
+    """Name of the queue if this message is enqueued on a queue."""
+
+    schedule_id: Optional[str]
+    """Schedule id of the message if the message is triggered by a schedule."""
+
+    body_base64: Optional[str]
+    """Base64 encoded body of the message."""
+
+    headers: Optional[Dict[str, List[str]]]
+    """Headers of the message"""
+
+    timeout: Optional[int]
+    """HTTP timeout value used while calling the destination url."""
+
+    method: Optional[HttpMethod]
+    """HTTP method to use to deliver the message."""
+
+    callback: Optional[str]
+    """Url which is called each time the message is attempted to be delivered."""
+
+    callback_headers: Optional[Dict[str, List[str]]]
+    """Headers of the callback message"""
+
+    failure_callback: Optional[str]
+    """Url which is called after the message is failed."""
+
+    failure_callback_headers: Optional[Dict[str, List[str]]]
+    """Headers of the failure callback message"""
+
+    max_retries: Optional[int]
+    """Number of retries that should be attempted in case of delivery failure."""
+
+    retry_delay_expression: Optional[str]
+    """The retry delay expression, if retry_delay was set when publishing."""
+
+    flow_control: Optional[FlowControlProperties]
+    """Flow control properties"""
+
+    label: Optional[str]
+    """Label assigned to the request for filtering logs."""
+
+    labels: Optional[List[str]]
+    """Labels assigned to the request for filtering logs."""
+
+    caller_ip: Optional[str]
+    """IP address of the publisher of the message."""
+
+    redact_fields: Optional[List[str]]
+    """Fields of the message that are redacted in logs."""
+
+    host: Optional[str]
+    """Host of the destination url."""
+
+    path: Optional[str]
+    """Path of the destination url."""
+
+    logs: List[MessageLogEntry]
+    """Log entries of the message, such as creation and delivery attempts."""
+
+
+@dataclasses.dataclass
+class ListMessageLogsResponse:
+    cursor: Optional[str]
+    """
+    A cursor which can be used in subsequent requests to paginate through
+    all messages. If `None`, end of the logs are reached.
+    """
+
+    messages: List[MessageLog]
+    """List of messages, each with its log entries."""
+
+
 def prepare_list_logs_request_params(
     *,
     cursor: Optional[str],
@@ -254,6 +383,59 @@ def parse_logs_response(response: List[Dict[str, Any]]) -> List[Log]:
     return logs
 
 
+def parse_message_logs_response(
+    response: List[Dict[str, Any]],
+) -> List[MessageLog]:
+    messages = []
+
+    for message in response:
+        messages.append(
+            MessageLog(
+                message_id=message["messageId"],
+                state=LogState(message["state"]),
+                url=message["url"],
+                dlq_id=message.get("dlqId"),
+                url_group=message.get("topicName"),
+                endpoint=message.get("endpointName"),
+                queue=message.get("queueName"),
+                schedule_id=message.get("scheduleId"),
+                body_base64=message.get("body"),
+                headers=message.get("header"),
+                timeout=message.get("timeout"),
+                method=message.get("method"),
+                callback=message.get("callback"),
+                callback_headers=message.get("callbackHeaders"),
+                failure_callback=message.get("failureCallback"),
+                failure_callback_headers=message.get("failureCallbackHeaders"),
+                max_retries=message.get("maxRetries"),
+                retry_delay_expression=message.get("retryDelayExpr"),
+                flow_control=parse_flow_control(message),
+                label=message.get("label"),
+                labels=message.get("labels"),
+                caller_ip=message.get("callerIp"),
+                redact_fields=message.get("redactFields"),
+                host=message.get("host"),
+                path=message.get("path"),
+                logs=[
+                    MessageLogEntry(
+                        time=entry["time"],
+                        state=LogState(entry["state"]),
+                        error=entry.get("error"),
+                        next_delivery_time=entry.get("nextDeliveryTime"),
+                        response_status=entry.get("responseStatus"),
+                        response_headers=entry.get("responseHeaders"),
+                        response_body=entry.get("responseBody"),
+                        duration=entry.get("duration"),
+                        caller_ip=entry.get("callerIp"),
+                    )
+                    for entry in message.get("logs") or []
+                ],
+            )
+        )
+
+    return messages
+
+
 class LogApi:
     def __init__(self, http: HttpClient) -> None:
         self._http = http
@@ -292,4 +474,36 @@ class LogApi:
         return ListLogsResponse(
             cursor=response.get("cursor"),
             logs=logs,
+        )
+
+    def messages(
+        self,
+        *,
+        cursor: Optional[str] = None,
+        count: Optional[int] = None,
+        filter: Optional[LogFilter] = None,
+    ) -> ListMessageLogsResponse:
+        """
+        Lists logs grouped by message. Each message is returned once,
+        with its metadata and the list of its log entries.
+
+        :param cursor: Optional cursor to start listing messages from.
+        :param count: The maximum number of messages to return.
+        :param filter: Filter to use.
+        """
+        params = prepare_list_logs_request_params(
+            cursor=cursor,
+            count=count,
+            filter=filter,
+        )
+
+        response = self._http.request(
+            path="/v2/logs/messages",
+            method="GET",
+            params=params,
+        )
+
+        return ListMessageLogsResponse(
+            cursor=response.get("cursor"),
+            messages=parse_message_logs_response(response.get("messages") or []),
         )
