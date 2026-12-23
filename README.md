@@ -55,8 +55,8 @@ print(schedule_id)
 
 #### List logs grouped by message
 
-`client.log.list()` returns one entry per log event. `client.log.messages()` takes the same
-arguments and returns each message once, with its log entries under `logs`.
+`client.log.list()` returns one entry per log event. Pass `group_by="message_id"` to get each
+message once, with its log entries under `logs`.
 
 ```python
 from qstash import QStash
@@ -64,7 +64,11 @@ from qstash.log import LogState
 
 client = QStash("<QSTASH_TOKEN>")
 
-res = client.log.messages(filter={"state": LogState.FAILED}, count=50)
+res = client.log.list(
+    group_by="message_id",
+    filter={"state": LogState.FAILED},
+    count=50,
+)
 
 for message in res.messages:
     print(message.message_id, message.state, message.url)

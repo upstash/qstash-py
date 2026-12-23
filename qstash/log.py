@@ -1,6 +1,6 @@
 import dataclasses
 import enum
-from typing import Any, Dict, List, Optional, TypedDict
+from typing import Any, Dict, List, Literal, Optional, TypedDict, Union, overload
 
 from qstash.http import HttpClient, HttpMethod
 from qstash.message import parse_flow_control, FlowControlProperties
@@ -440,26 +440,61 @@ class LogApi:
     def __init__(self, http: HttpClient) -> None:
         self._http = http
 
+    @overload
     def list(
         self,
         *,
         cursor: Optional[str] = None,
         count: Optional[int] = None,
         filter: Optional[LogFilter] = None,
-    ) -> ListLogsResponse:
+        group_by: None = None,
+    ) -> ListLogsResponse: ...
+
+    @overload
+    def list(
+        self,
+        *,
+        cursor: Optional[str] = None,
+        count: Optional[int] = None,
+        filter: Optional[LogFilter] = None,
+        group_by: Literal["message_id"],
+    ) -> ListMessageLogsResponse: ...
+
+    def list(
+        self,
+        *,
+        cursor: Optional[str] = None,
+        count: Optional[int] = None,
+        filter: Optional[LogFilter] = None,
+        group_by: Optional[Literal["message_id"]] = None,
+    ) -> Union[ListLogsResponse, ListMessageLogsResponse]:
         """
         Lists all logs that happened, such as message creation or delivery.
 
         :param cursor: Optional cursor to start listing logs from.
-        :param count: The maximum number of logs to return.
-            Default and max is `1000`.
+        :param count: The maximum number of logs to return, or of messages
+            when `group_by` is set. Max is `1000`.
         :param filter: Filter to use.
+        :param group_by: Set to `"message_id"` to get each message once, with
+            its metadata, its current state and the list of its log entries.
         """
         params = prepare_list_logs_request_params(
             cursor=cursor,
             count=count,
             filter=filter,
         )
+
+        if group_by == "message_id":
+            response = self._http.request(
+                path="/v2/logs/messages",
+                method="GET",
+                params=params,
+            )
+
+            return ListMessageLogsResponse(
+                cursor=response.get("cursor"),
+                messages=parse_message_logs_response(response["messages"]),
+            )
 
         response = self._http.request(
             path="/v2/events",
@@ -467,43 +502,9 @@ class LogApi:
             params=params,
         )
 
-        print(response)
-
         logs = parse_logs_response(response["events"])
 
         return ListLogsResponse(
             cursor=response.get("cursor"),
             logs=logs,
-        )
-
-    def messages(
-        self,
-        *,
-        cursor: Optional[str] = None,
-        count: Optional[int] = None,
-        filter: Optional[LogFilter] = None,
-    ) -> ListMessageLogsResponse:
-        """
-        Lists logs grouped by message. Each message is returned once,
-        with its metadata and the list of its log entries.
-
-        :param cursor: Optional cursor to start listing messages from.
-        :param count: The maximum number of messages to return.
-        :param filter: Filter to use.
-        """
-        params = prepare_list_logs_request_params(
-            cursor=cursor,
-            count=count,
-            filter=filter,
-        )
-
-        response = self._http.request(
-            path="/v2/logs/messages",
-            method="GET",
-            params=params,
-        )
-
-        return ListMessageLogsResponse(
-            cursor=response.get("cursor"),
-            messages=parse_message_logs_response(response.get("messages") or []),
         )

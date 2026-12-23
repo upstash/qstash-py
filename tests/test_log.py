@@ -55,11 +55,12 @@ def mock_client(requests: List[httpx.Request], body: Dict[str, Any]) -> QStash:
     return client
 
 
-def test_messages_request_and_parsing() -> None:
+def test_list_grouped_by_message_request_and_parsing() -> None:
     requests: List[httpx.Request] = []
     client = mock_client(requests, MESSAGES_RESPONSE)
 
-    res = client.log.messages(
+    res = client.log.list(
+        group_by="message_id",
         cursor="c1",
         count=10,
         filter={
@@ -120,18 +121,18 @@ def test_messages_request_and_parsing() -> None:
     assert err.caller_ip is None
 
 
-def test_messages_without_cursor() -> None:
+def test_list_grouped_by_message_without_cursor() -> None:
     requests: List[httpx.Request] = []
     client = mock_client(requests, {"messages": []})
 
-    res = client.log.messages()
+    res = client.log.list(group_by="message_id")
 
     assert dict(requests[0].url.params) == {}
     assert res.cursor is None
     assert res.messages == []
 
 
-def test_messages_delivered(client: QStash) -> None:
+def test_list_grouped_by_message_delivered(client: QStash) -> None:
     res = client.message.publish(
         body="test-body",
         url="https://httpbin.org/status/200",
@@ -139,7 +140,8 @@ def test_messages_delivered(client: QStash) -> None:
     assert isinstance(res, PublishResponse)
 
     def assertion() -> None:
-        messages = client.log.messages(
+        messages = client.log.list(
+            group_by="message_id",
             filter={"message_id": res.message_id},
         ).messages
 

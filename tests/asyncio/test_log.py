@@ -12,7 +12,7 @@ from tests.test_log import MESSAGES_RESPONSE
 
 
 @pytest.mark.asyncio
-async def test_messages_request_and_parsing_async() -> None:
+async def test_list_grouped_by_message_request_and_parsing_async() -> None:
     requests: List[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -24,7 +24,8 @@ async def test_messages_request_and_parsing_async() -> None:
         transport=httpx.MockTransport(handler)
     )
 
-    res = await async_client.log.messages(
+    res = await async_client.log.list(
+        group_by="message_id",
         cursor="c1",
         filter={"message_id": "msg_1", "label": "my-label"},
     )
@@ -44,7 +45,9 @@ async def test_messages_request_and_parsing_async() -> None:
 
 
 @pytest.mark.asyncio
-async def test_messages_delivered_async(async_client: AsyncQStash) -> None:
+async def test_list_grouped_by_message_delivered_async(
+    async_client: AsyncQStash,
+) -> None:
     res = await async_client.message.publish(
         body="test-body",
         url="https://httpbin.org/status/200",
@@ -53,7 +56,8 @@ async def test_messages_delivered_async(async_client: AsyncQStash) -> None:
 
     async def assertion() -> None:
         messages = (
-            await async_client.log.messages(
+            await async_client.log.list(
+                group_by="message_id",
                 filter={"message_id": res.message_id},
             )
         ).messages
