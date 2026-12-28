@@ -112,7 +112,7 @@ client = QStash("<QSTASH_TOKEN>")
 res = client.message.publish_json(
     api={"name": "llm", "provider": openai("<OPENAI_API_KEY>")},
     body={
-        "model": "gpt-3.5-turbo",
+        "model": "gpt-6-luna",
         "messages": [
             {
                 "role": "user",

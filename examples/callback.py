@@ -15,10 +15,10 @@ def main() -> None:
     )
 
     client.message.publish_json(
-        url="https://expensive.com",
-        callback="https://example-cb.com",
-        # We want to send a GET request to https://expensive.com and have the response
-        # sent to https://example-cb.com
+        url="https://example.com/expensive",
+        callback="https://example.com/callback",
+        # We want to send a GET request to https://example.com/expensive and have the response
+        # sent to https://example.com/callback
         method="GET",
     )
 
