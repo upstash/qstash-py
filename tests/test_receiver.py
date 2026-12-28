@@ -130,3 +130,104 @@ def test_missing_body_claim_raises_signature_error() -> None:
 
     with pytest.raises(SignatureError):
         receiver.verify(signature=sig, body="{}", url="https://httpbin.org/status/200")
+
+
+def _body_hash(body: str) -> str:
+    return (
+        base64.urlsafe_b64encode(hashlib.sha256(body.encode()).digest())
+        .decode()
+        .rstrip("=")
+    )
+
+
+def test_clock_tolerance_allows_expired_token_within_tolerance(
+    receiver: Receiver,
+) -> None:
+    body = json.dumps({"hello": "world"})
+    url = "https://httpbin.org/status/200"
+    now = int(time.time())
+    sig = _encode_claims(
+        {
+            "body": _body_hash(body),
+            "exp": now - 30,
+            "iss": "Upstash",
+            "nbf": now - 120,
+            "sub": url,
+        },
+        QSTASH_CURRENT_SIGNING_KEY,
+    )
+
+    verify_with_key(
+        QSTASH_CURRENT_SIGNING_KEY,
+        signature=sig,
+        body=body,
+        url=url,
+        clock_tolerance=60,
+    )
+    receiver.verify(signature=sig, body=body, url=url, clock_tolerance=60)
+
+    with pytest.raises(SignatureError, match="Signature has expired"):
+        verify_with_key(
+            QSTASH_CURRENT_SIGNING_KEY,
+            signature=sig,
+            body=body,
+            url=url,
+            clock_tolerance=10,
+        )
+
+
+def test_clock_tolerance_allows_future_nbf_within_tolerance(
+    receiver: Receiver,
+) -> None:
+    body = json.dumps({"hello": "world"})
+    url = "https://httpbin.org/status/200"
+    now = int(time.time())
+    sig = _encode_claims(
+        {
+            "body": _body_hash(body),
+            "exp": now + 300,
+            "iss": "Upstash",
+            "nbf": now + 30,
+            "sub": url,
+        },
+        QSTASH_CURRENT_SIGNING_KEY,
+    )
+
+    verify_with_key(
+        QSTASH_CURRENT_SIGNING_KEY,
+        signature=sig,
+        body=body,
+        url=url,
+        clock_tolerance=60,
+    )
+    receiver.verify(signature=sig, body=body, url=url, clock_tolerance=60)
+
+    with pytest.raises(SignatureError, match="not yet valid"):
+        verify_with_key(
+            QSTASH_CURRENT_SIGNING_KEY,
+            signature=sig,
+            body=body,
+            url=url,
+            clock_tolerance=10,
+        )
+
+
+def test_clock_tolerance_works_with_next_signing_key(receiver: Receiver) -> None:
+    body = json.dumps({"hello": "world"})
+    url = "https://httpbin.org/status/200"
+    now = int(time.time())
+    sig = _encode_claims(
+        {
+            "body": _body_hash(body),
+            "exp": now - 30,
+            "iss": "Upstash",
+            "nbf": now - 120,
+            "sub": url,
+        },
+        QSTASH_NEXT_SIGNING_KEY,
+    )
+
+    receiver.verify(signature=sig, body=body, url=url, clock_tolerance=60)
+
+    with pytest.raises(SignatureError, match="Signature has expired"):
+        receiver.verify(signature=sig, body=body, url=url, clock_tolerance=10)

@@ -25,9 +25,9 @@ def verify_with_key(
             key,
             algorithms=["HS256"],
             issuer="Upstash",
+            leeway=clock_tolerance,
             options={
                 "require": ["iss", "sub", "exp", "nbf"],
-                "leeway": clock_tolerance,
             },
         )
     except jwt.ExpiredSignatureError:
