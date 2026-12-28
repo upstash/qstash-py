@@ -261,6 +261,8 @@ class HttpClient:
             raise last_error  # type:ignore[misc]
 
         try:
+            if not response.is_success:
+                response.read()
             raise_for_non_ok_status(response)
         except Exception as e:
             response.close()
