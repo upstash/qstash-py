@@ -12,7 +12,7 @@ def main() -> None:
 
     schedule_id = client.schedule.create_json(
         cron="* * * * *",
-        destination="https://example..com",
+        destination="https://example.com",
         body={"hello": "world"},
     )
 
@@ -22,6 +22,9 @@ def main() -> None:
     # You can also get a schedule by ID
     schedule = client.schedule.get(schedule_id)
     print(schedule.cron)
+
+    # The schedule runs until you delete it
+    client.schedule.delete(schedule_id)
 
 
 if __name__ == "__main__":

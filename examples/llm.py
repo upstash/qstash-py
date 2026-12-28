@@ -17,7 +17,7 @@ def main() -> None:
     client.message.publish_json(
         api={"name": "llm", "provider": openai("<OPENAI_API_KEY>")},
         body={
-            "model": "gpt-4.1",
+            "model": "gpt-6-luna",
             "messages": [
                 {
                     "role": "user",
@@ -25,8 +25,8 @@ def main() -> None:
                 }
             ],
         },
-        callback="https://example-cb.com",
-        # We want to send the response to https://example-cb.com
+        # We want to send the response to https://example.com/callback
+        callback="https://example.com/callback",
     )
 
 
