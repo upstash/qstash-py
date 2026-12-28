@@ -472,8 +472,10 @@ class LogApi:
         Lists all logs that happened, such as message creation or delivery.
 
         :param cursor: Optional cursor to start listing logs from.
-        :param count: The maximum number of logs to return, or of messages
-            when `group_by` is set. Max is `1000`.
+        :param count: The maximum number of logs to return. Default and max
+            is `1000`. When `group_by` is set, it is the number of messages,
+            and default and max is `10`. It can't be more than `1` when
+            grouping with a `message_id` filter.
         :param filter: Filter to use.
         :param group_by: Set to `"message_id"` to get each message once, with
             its metadata, its current state and the list of its log entries.

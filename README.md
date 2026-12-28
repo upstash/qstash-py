@@ -67,7 +67,7 @@ client = QStash("<QSTASH_TOKEN>")
 res = client.log.list(
     group_by="message_id",
     filter={"state": LogState.FAILED},
-    count=50,
+    count=10,
 )
 
 for message in res.messages:
@@ -75,7 +75,8 @@ for message in res.messages:
     for entry in message.logs:
         print(entry.time, entry.state, entry.response_status)
 
-# Pass res.cursor to the next call to get the next page; it is None on the last page.
+# A page has at most 10 messages. Pass res.cursor to the next call to get the next page;
+# it is None on the last page.
 ```
 
 #### [Receiving messages](https://upstash.com/docs/qstash/howto/receiving)
