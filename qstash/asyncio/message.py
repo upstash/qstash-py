@@ -23,6 +23,7 @@ from qstash.message import (
     parse_message_response,
     parse_publish_response,
     prepare_batch_message_body,
+    prepare_cancel_many_body,
     prepare_headers,
 )
 
@@ -598,9 +599,13 @@ class AsyncMessageApi:
         delivered in the future. If a message is in flight to your API,
         it might be too late to cancel.
 
-        Returns how many of the messages are cancelled.
+        Returns how many of the messages are cancelled. If the list is empty,
+        no request is sent and `0` is returned.
         """
-        body = json.dumps({"messageIds": message_ids})
+        if not message_ids:
+            return 0
+
+        body = prepare_cancel_many_body(message_ids)
 
         response = await self._http.request(
             path="/v2/messages",

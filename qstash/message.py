@@ -865,6 +865,13 @@ def parse_message_response(response: Dict[str, Any]) -> Message:
     )
 
 
+def prepare_cancel_many_body(message_ids: List[str]) -> str:
+    for message_id in message_ids:
+        path_segment(message_id, "Message id")
+
+    return json.dumps({"messageIds": message_ids})
+
+
 class MessageApi:
     def __init__(self, http: HttpClient):
         self._http = http
@@ -1452,9 +1459,13 @@ class MessageApi:
         delivered in the future. If a message is in flight to your API,
         it might be too late to cancel.
 
-        Returns how many of the messages are cancelled.
+        Returns how many of the messages are cancelled. If the list is empty,
+        no request is sent and `0` is returned.
         """
-        body = json.dumps({"messageIds": message_ids})
+        if not message_ids:
+            return 0
+
+        body = prepare_cancel_many_body(message_ids)
 
         response = self._http.request(
             path="/v2/messages",

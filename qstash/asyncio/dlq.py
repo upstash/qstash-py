@@ -1,4 +1,3 @@
-import json
 from typing import List, Optional
 
 from qstash.http import path_segment
@@ -8,6 +7,7 @@ from qstash.dlq import (
     ListDlqMessagesResponse,
     parse_dlq_message_response,
     DlqFilter,
+    prepare_delete_many_body,
     prepare_list_dlq_messages_params,
 )
 
@@ -80,9 +80,13 @@ class AsyncDlqApi:
         Deletes multiple messages from the DLQ and
         returns how many of them are deleted.
 
-        :param dlq_ids: The unique ids within the DLQ to delete.
+        :param dlq_ids: The unique ids within the DLQ to delete. If the list is
+            empty, no request is sent and `0` is returned.
         """
-        body = json.dumps({"dlqIds": dlq_ids})
+        if not dlq_ids:
+            return 0
+
+        body = prepare_delete_many_body(dlq_ids)
 
         response = await self._http.request(
             path="/v2/dlq",
