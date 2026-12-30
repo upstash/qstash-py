@@ -163,6 +163,13 @@ def prepare_list_dlq_messages_params(
     return params
 
 
+def prepare_delete_many_body(dlq_ids: List[str]) -> str:
+    for dlq_id in dlq_ids:
+        path_segment(dlq_id, "DLQ id")
+
+    return json.dumps({"dlqIds": dlq_ids})
+
+
 class DlqApi:
     def __init__(self, http: HttpClient) -> None:
         self._http = http
@@ -231,9 +238,13 @@ class DlqApi:
         Deletes multiple messages from the DLQ and
         returns how many of them are deleted.
 
-        :param dlq_ids: The unique ids within the DLQ to delete.
+        :param dlq_ids: The unique ids within the DLQ to delete. If the list is
+            empty, no request is sent and `0` is returned.
         """
-        body = json.dumps({"dlqIds": dlq_ids})
+        if not dlq_ids:
+            return 0
+
+        body = prepare_delete_many_body(dlq_ids)
 
         response = self._http.request(
             path="/v2/dlq",
